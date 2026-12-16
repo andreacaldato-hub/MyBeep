@@ -709,6 +709,22 @@ def get_session_status() -> dict:
         return {"logged_in": False}
 
 
+def logout_session() -> dict:
+    """Rimuove la sessione PoliMi salvata (in memoria e su disco)."""
+    with _archive_session._lock:
+        _archive_session._close_unlocked()
+    _webeep_session.reset()
+    state_path = default_state_path()
+    removed = False
+    if state_path.exists():
+        try:
+            state_path.unlink()
+            removed = True
+        except OSError:
+            pass
+    return {"logged_out": True, "removed_file": removed}
+
+
 def search_recordings(
     *,
     contesto: str = "",

@@ -14,7 +14,8 @@ import unicodedata
 from pathlib import Path
 
 from fastapi import FastAPI, File, HTTPException, Request, UploadFile
-from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse
+from fastapi.middleware.gzip import GZipMiddleware
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
@@ -34,6 +35,7 @@ from web import gdrive, notewise_zip, polimi_recordings, webeepsync
 WEB_DIR = Path(__file__).resolve().parent
 
 app = FastAPI(title="MyBeep", version="1.2.0")
+app.add_middleware(GZipMiddleware, minimum_size=1024)
 app.mount("/static", StaticFiles(directory=WEB_DIR / "static"), name="static")
 templates = Jinja2Templates(directory=WEB_DIR / "templates")
 
@@ -41,11 +43,17 @@ _sync_process = None
 
 
 @app.middleware("http")
-async def no_cache_middleware(request: Request, call_next):
-    """Niente cache per UI/API: il browser prende sempre l'ultima versione."""
+async def cache_and_invalidate_middleware(request: Request, call_next):
+    """Cache intelligente: versioned static assets istantanei, ETag su /api/courses, invalidazione automatica su scritture."""
     response = await call_next(request)
+    if request.method in ("POST", "PUT", "PATCH", "DELETE"):
+        invalidate_courses_cache()
     path = request.url.path
-    if path == "/" or path.startswith(("/static/", "/api/")):
+    if path.startswith("/static/") and request.url.query:
+        response.headers["Cache-Control"] = "public, max-age=86400"
+    elif path == "/api/courses":
+        response.headers.setdefault("Cache-Control", "no-cache")
+    elif path == "/" or path.startswith(("/static/", "/api/")):
         response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate"
     return response
 
@@ -59,7 +67,8 @@ def _natural_key(name: str) -> list:
 
 
 _REVISION_CACHE: dict[str, float | str] = {"at": 0.0, "value": ""}
-_REVISION_TTL = 0.75
+_REVISION_TTL = 1.5
+_COURSES_CACHE: dict[str, object] = {"rev": "", "courses": None, "json_bytes": None}
 _REVISION_SKIP_NAMES = {
     "sync_status.json",
     "sync_log.txt",
@@ -69,8 +78,39 @@ _REVISION_SKIP_NAMES = {
 }
 
 
+def invalidate_courses_cache() -> None:
+    _REVISION_CACHE["at"] = 0.0
+    _COURSES_CACHE["rev"] = ""
+    _COURSES_CACHE["courses"] = None
+    _COURSES_CACHE["json_bytes"] = None
+
+
+def _scan_dir_digest(dir_path: Path, rel_prefix: str, digest: "hashlib._Hash") -> None:
+    try:
+        entries = sorted(os.scandir(dir_path), key=lambda e: e.name)
+    except OSError:
+        return
+    subdirs: list[tuple[Path, str]] = []
+    for entry in entries:
+        name = entry.name
+        if name.startswith(".") or name in _REVISION_SKIP_NAMES:
+            continue
+        rel = f"{rel_prefix}/{name}" if rel_prefix else name
+        try:
+            st = entry.stat(follow_symlinks=False)
+        except OSError:
+            continue
+        if entry.is_dir(follow_symlinks=False):
+            digest.update(f"D|{rel}|{st.st_mtime_ns}\n".encode("utf-8", "surrogateescape"))
+            subdirs.append((Path(entry.path), rel))
+        else:
+            digest.update(f"F|{rel}|{st.st_size}|{st.st_mtime_ns}\n".encode("utf-8", "surrogateescape"))
+    for sub_path, sub_rel in subdirs:
+        _scan_dir_digest(sub_path, sub_rel, digest)
+
+
 def data_revision() -> str:
-    """Impronta leggera di data/ per aggiornare automaticamente le UI aperte."""
+    """Impronta leggera di data/ (scandir veloce + cache TTL) per aggiornare le UI."""
     now = time.monotonic()
     cached_value = str(_REVISION_CACHE.get("value") or "")
     cached_at = float(_REVISION_CACHE.get("at") or 0)
@@ -79,35 +119,12 @@ def data_revision() -> str:
 
     digest = hashlib.blake2b(digest_size=16)
     if DATA_DIR.exists():
-        for root, dirs, files in os.walk(DATA_DIR):
-            dirs[:] = sorted(name for name in dirs if not name.startswith("."))
-            root_path = Path(root)
-            try:
-                rel_root = root_path.relative_to(DATA_DIR).as_posix()
-            except ValueError:
-                continue
-            try:
-                stat = root_path.stat()
-                digest.update(
-                    f"D|{rel_root}|{stat.st_mtime_ns}\n".encode(
-                        "utf-8", "surrogateescape"
-                    )
-                )
-            except OSError:
-                pass
-            for name in sorted(files):
-                if name.startswith(".") or name in _REVISION_SKIP_NAMES:
-                    continue
-                try:
-                    stat = (root_path / name).stat()
-                except OSError:
-                    continue
-                rel = f"{rel_root}/{name}" if rel_root != "." else name
-                digest.update(
-                    f"F|{rel}|{stat.st_size}|{stat.st_mtime_ns}\n".encode(
-                        "utf-8", "surrogateescape"
-                    )
-                )
+        try:
+            root_st = DATA_DIR.stat()
+            digest.update(f"D|.|{root_st.st_mtime_ns}\n".encode("utf-8"))
+        except OSError:
+            pass
+        _scan_dir_digest(DATA_DIR, "", digest)
 
     value = digest.hexdigest()
     _REVISION_CACHE["at"] = now
@@ -358,10 +375,24 @@ def _enrich_books_with_files(
     return enriched, book_disk_count
 
 
+def count_local_courses() -> int:
+    """Conteggio istantaneo dei corsi locali senza scansionare tutti i PDF."""
+    if not DATA_DIR.exists():
+        return 0
+    return sum(1 for _ in DATA_DIR.glob("Anno_*/*/course_info.json"))
+
+
 def load_courses() -> list[dict]:
-    """Scansiona data/ e ritorna i metadati completi di tutti i corsi."""
+    """Scansiona data/ e ritorna i metadati completi di tutti i corsi (con cache su data_revision)."""
+    rev = data_revision()
+    if _COURSES_CACHE["rev"] == rev and _COURSES_CACHE["courses"] is not None:
+        return _COURSES_CACHE["courses"]  # type: ignore[return-value]
+
     courses: list[dict] = []
     if not DATA_DIR.exists():
+        _COURSES_CACHE["rev"] = rev
+        _COURSES_CACHE["courses"] = courses
+        _COURSES_CACHE["json_bytes"] = b"[]"
         return courses
     for year_dir in sorted(DATA_DIR.glob("Anno_*")):
         if not year_dir.is_dir():
@@ -446,6 +477,9 @@ def load_courses() -> list[dict]:
                 "file_count": sum(len(v) for v in files.values()) + book_disk_count,
             })
     courses.sort(key=lambda c: (c.get("year_index", 99), c.get("title", "").lower()))
+    _COURSES_CACHE["rev"] = rev
+    _COURSES_CACHE["courses"] = courses
+    _COURSES_CACHE["json_bytes"] = json.dumps(courses, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
     return courses
 
 
@@ -466,6 +500,65 @@ def resolve_data_path(rel: str) -> Path:
     return path
 
 
+_HEX_COLOR_RE = re.compile(r"^#[0-9a-fA-F]{6}$")
+_NOCTALIA_PALETTE_FILE = Path.home() / ".config" / "noctalia" / "palettes" / "wallpaper-theme-sync.json"
+_NOCTALIA_DEFAULTS: dict[str, str] = {
+    "surface": "#0d0c0c",
+    "surface_container": "#1c1e22",
+    "tertiary": "#343842",
+    "outline_variant": "#43474e",
+    "on_surface": "#d8dae0",
+    "on_surface_variant": "#9fa0a5",
+    "primary": "#a8aeb8",
+    "on_primary": "#111318",
+    "secondary": "#e4e6eb",
+    "on_secondary": "#111318",
+    "error": "#c86d6d",
+    "on_error": "#f5f5f7",
+    "hover": "#343842",
+    "on_hover": "#f5f5f7",
+}
+
+
+def _load_noctalia_palette() -> dict[str, str]:
+    palette = dict(_NOCTALIA_DEFAULTS)
+    try:
+        raw = json.loads(_NOCTALIA_PALETTE_FILE.read_text(encoding="utf-8"))
+        dark = raw.get("dark") if isinstance(raw, dict) else None
+        if isinstance(dark, dict):
+            for key in palette:
+                val = dark.get(key)
+                if isinstance(val, str) and _HEX_COLOR_RE.match(val):
+                    palette[key] = val
+    except Exception:
+        pass
+    return palette
+
+
+@app.get("/api/noctalia-theme.css")
+def api_noctalia_theme_css() -> Response:
+    p = _load_noctalia_palette()
+    css = (
+        ":root {\n"
+        f"  --noc-surface: {p['surface']};\n"
+        f"  --noc-surface-container: {p['surface_container']};\n"
+        f"  --noc-tertiary: {p['tertiary']};\n"
+        f"  --noc-outline: {p['outline_variant']};\n"
+        f"  --noc-fg: {p['on_surface']};\n"
+        f"  --noc-fg-muted: {p['on_surface_variant']};\n"
+        f"  --noc-primary: {p['primary']};\n"
+        f"  --noc-on-primary: {p['on_primary']};\n"
+        f"  --noc-secondary: {p['secondary']};\n"
+        f"  --noc-on-secondary: {p['on_secondary']};\n"
+        f"  --noc-error: {p['error']};\n"
+        f"  --noc-on-error: {p['on_error']};\n"
+        f"  --noc-hover: {p['hover']};\n"
+        f"  --noc-on-hover: {p['on_hover']};\n"
+        "}\n"
+    )
+    return Response(content=css, media_type="text/css", headers={"Cache-Control": "no-store"})
+
+
 @app.get("/", response_class=HTMLResponse)
 def index(request: Request) -> HTMLResponse:
     return templates.TemplateResponse(request=request, name="index.html", context={})
@@ -479,8 +572,20 @@ def api_revision() -> dict:
 
 
 @app.get("/api/courses")
-def api_courses() -> list[dict]:
-    return load_courses()
+def api_courses(request: Request) -> Response:
+    load_courses()
+    rev = str(_COURSES_CACHE.get("rev") or "")
+    etag = f'"{rev}"'
+    if rev and request.headers.get("if-none-match") == etag:
+        return Response(status_code=304, headers={"ETag": etag, "Cache-Control": "no-cache"})
+    payload = _COURSES_CACHE.get("json_bytes")
+    if not isinstance(payload, bytes):
+        payload = json.dumps(load_courses(), ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    return Response(
+        content=payload,
+        media_type="application/json",
+        headers={"ETag": etag, "Cache-Control": "no-cache"},
+    )
 
 
 @app.get("/api/courses/{year_folder}/{folder_name}")
@@ -1686,6 +1791,127 @@ def api_polimi_login_firefox() -> dict:
         raise HTTPException(status_code=401, detail=str(exc)) from None
     except polimi_recordings.PolimiRecordingsError as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from None
+
+
+@app.post("/api/polimi/logout")
+def api_polimi_logout() -> dict:
+    return polimi_recordings.logout_session()
+
+
+# ---------------- Impostazioni Account, Drive Restore & Reset ----------------
+
+@app.get("/api/settings/accounts")
+def api_settings_accounts() -> dict:
+    drive_info = gdrive.get_account_status()
+    polimi_info = polimi_recordings.get_session_status()
+    ws_status = webeepsync.get_status()
+    return {
+        "gdrive": drive_info,
+        "polimi": polimi_info,
+        "webeepsync": {
+            "available": bool(ws_status.get("available")),
+            "logged_in": bool(ws_status.get("logged_in")),
+            "state": ws_status.get("state") or "offline",
+            "error": ws_status.get("error"),
+            "launcher_exists": (Path.home() / ".local" / "bin" / "avvio_weSync.sh").is_file(),
+        },
+        "local": {
+            "course_count": count_local_courses(),
+            "has_noctalia_palette": _NOCTALIA_PALETTE_FILE.is_file(),
+        },
+    }
+
+
+@app.post("/api/gdrive/account/login")
+def api_gdrive_account_login(body: dict | None = None) -> dict:
+    payload = body or {}
+    try:
+        return gdrive.start_google_login(
+            client_id=str(payload.get("client_id") or ""),
+            client_secret=str(payload.get("client_secret") or ""),
+        )
+    except gdrive.GdriveError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=str(exc)) from None
+
+
+@app.get("/api/gdrive/account/login")
+def api_gdrive_account_login_status() -> dict:
+    return gdrive.get_google_login_status()
+
+
+@app.post("/api/gdrive/account/login/cancel")
+def api_gdrive_account_login_cancel() -> dict:
+    return gdrive.cancel_google_login()
+
+
+@app.post("/api/gdrive/account/disconnect")
+def api_gdrive_account_disconnect() -> dict:
+    try:
+        return gdrive.disconnect_google_account()
+    except gdrive.GdriveError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=str(exc)) from None
+
+
+@app.get("/api/gdrive/backup/inspect")
+def api_gdrive_backup_inspect() -> dict:
+    return gdrive.inspect_remote_backup()
+
+
+@app.post("/api/gdrive/restore")
+def api_gdrive_restore_start() -> dict:
+    try:
+        return gdrive.start_restore_from_drive()
+    except gdrive.GdriveError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=str(exc)) from None
+
+
+@app.get("/api/gdrive/restore/status")
+def api_gdrive_restore_status() -> dict:
+    return gdrive.get_restore_status()
+
+
+@app.post("/api/gdrive/restore/stop")
+def api_gdrive_restore_stop() -> dict:
+    return gdrive.stop_restore_from_drive()
+
+
+@app.post("/api/webeepsync/launch")
+def api_webeepsync_launch() -> dict:
+    launcher = Path.home() / ".local" / "bin" / "avvio_weSync.sh"
+    if not launcher.is_file():
+        raise HTTPException(
+            status_code=404,
+            detail="Script ~/.local/bin/avvio_weSync.sh non trovato. Installa WeBeep Sync prima di avviarlo.",
+        )
+    try:
+        subprocess.Popen(
+            [str(launcher)],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            start_new_session=True,
+        )
+        return {"launched": True, "message": "WeBeep Sync avviato! Attendi qualche secondo e ricarica lo stato."}
+    except OSError as exc:
+        raise HTTPException(status_code=500, detail=f"Impossibile avviare WeBeep Sync: {exc}") from None
+
+
+@app.post("/api/local/reset")
+def api_local_reset(body: dict) -> dict:
+    if (body or {}).get("confirm") != "RESET":
+        raise HTTPException(status_code=400, detail="Conferma mancante (confirm='RESET').")
+    removed = 0
+    for year_dir in DATA_DIR.glob("Anno_*"):
+        if year_dir.is_dir():
+            shutil.rmtree(year_dir)
+            removed += 1
+    for state_name in ("webeepsync_state.json", "sync_status.json", "gdrive_sync_status.json"):
+        p = DATA_DIR / state_name
+        if p.is_file():
+            try:
+                p.unlink()
+            except OSError:
+                pass
+    return {"reset": True, "removed_year_dirs": removed}
 
 
 @app.get("/api/polimi/recordings/search")

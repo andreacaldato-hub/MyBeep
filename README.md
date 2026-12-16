@@ -19,11 +19,11 @@ MyBeep/
 │   ├── syllabus_parser.py       # legacy textbook extraction from syllabi
 │   └── book_finder.py           # detects recommended textbooks inside course PDFs + cache
 ├── web/
-│   ├── app.py                   # FastAPI server (UI, API, course & file management)
+│   ├── app.py                   # FastAPI server (UI, API, Noctalia theme, account & Drive restore)
 │   ├── webeepsync.py            # local WeBeep Sync bridge integration
-│   ├── gdrive.py                # local -> Google Drive sync via rclone
+│   ├── gdrive.py                # Google Drive OAuth, backup inspection, restore & rclone sync
 │   ├── templates/index.html     # Tailwind + Vanilla JS frontend
-│   └── static/                  # static assets (app.js, custom.css)
+│   └── static/                  # static assets (app.js, settings.js, custom.css)
 ├── scripts/
 │   ├── generate_demo.py         # generates a demo dataset under data/
 │   └── scan_books.py            # CLI textbook scanner (dry-run / --apply)
@@ -84,6 +84,15 @@ python run.py --move-folder --year 1 --course Analisi_Matematica_I \
 .venv/bin/python scripts/scan_books.py --apply    # update course_info.json
 .venv/bin/python scripts/scan_books.py --course Course_Name --force --verbose
 ```
+
+## Settings, Themes & Multi-User Onboarding
+
+Open the **Settings** modal (gear icon in the sidebar) to configure everything from the browser:
+
+- **Appearance**: switch between Dark / Light mode, pick a UI style (**Noctalia**, **Glass**, **Soft iOS**, or **Classic**), and choose a color palette (**Auto Noctalia** live-synced with `~/.config/noctalia/palettes/wallpaper-theme-sync.json`, **Obsidian Silver**, **Midnight Blue**, or **Warm Graphite**).
+- **Google Drive login & smart restore**: connect or switch Google accounts via `rclone` OAuth directly from the UI. MyBeep automatically checks `gdrive:MyBeep` — if an existing backup is found, you can restore all courses (including exam grades, notes, books, and subfolders) in one click; otherwise you start fresh.
+- **PoliMi & WeBeep Sync**: sign in with PoliMi credentials (with OTP support) or import your Firefox session, launch WeBeep Sync for CieID login, or disconnect accounts.
+- **Fresh start**: reset local `data/Anno_*` folders without touching Google Drive when handing off to a new user.
 
 ## Notes
 

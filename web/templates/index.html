@@ -9,14 +9,23 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
-    // Applica il tema prima del primo paint per evitare lampeggi.
+    // Applica tema, stile UI e palette prima del primo paint (zero lampeggi).
     try {
-      const saved = localStorage.getItem("mybeep-theme");
-      const dark = saved === "dark" || (!saved && window.matchMedia("(prefers-color-scheme: dark)").matches);
+      const savedTheme = localStorage.getItem("mybeep-theme");
+      const dark = savedTheme ? savedTheme === "dark" : true;
       if (dark) document.documentElement.classList.add("dark");
-    } catch (e) {}
+      const savedStyle = localStorage.getItem("mybeep-ui-style") || "noctalia";
+      const savedPalette = localStorage.getItem("mybeep-ui-palette") || "auto";
+      document.documentElement.dataset.uiStyle = savedStyle;
+      document.documentElement.dataset.uiPalette = savedPalette;
+    } catch (e) {
+      document.documentElement.classList.add("dark");
+      document.documentElement.dataset.uiStyle = "noctalia";
+      document.documentElement.dataset.uiPalette = "auto";
+    }
   </script>
-  <link rel="stylesheet" href="/static/custom.css?v=28">
+  <link rel="stylesheet" href="/api/noctalia-theme.css">
+  <link rel="stylesheet" href="/static/custom.css?v=31">
 </head>
 <body class="bg-slate-100 text-slate-800">
   <div class="flex min-h-screen md:h-screen md:overflow-hidden flex-col md:flex-row">
@@ -26,17 +35,25 @@
       <div class="p-5 border-b border-slate-200">
         <div class="flex items-start justify-between gap-3">
           <div class="min-w-0">
-            <h1 class="text-xl font-bold text-indigo-700 flex items-center gap-2">
-              <span class="inline-block w-3 h-3 rounded-full bg-indigo-600"></span> MyBeep
+            <h1 class="text-xl font-bold text-indigo-700 flex items-center gap-2.5 tracking-tight">
+              <span class="mybeep-brand-dot inline-block w-2.5 h-2.5 rounded-full bg-indigo-600"></span> MyBeep
             </h1>
             <p class="text-xs text-slate-500 mt-1 leading-relaxed">
               Mirror locale dei materiali WeBeep<br>Politecnico di Milano
             </p>
           </div>
-          <button id="theme-toggle" class="icon-btn shrink-0" title="Attiva modalità scura" aria-label="Cambia tema">
-            <svg class="theme-icon-moon w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79Z"/></svg>
-            <svg class="theme-icon-sun w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
-          </button>
+          <div class="flex items-center gap-1 shrink-0">
+            <button id="settings-btn" class="icon-btn" title="Impostazioni (Tema, Google Drive, PoliMi)" aria-label="Impostazioni">
+              <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="3"/>
+                <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.08a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.08a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/>
+              </svg>
+            </button>
+            <button id="theme-toggle" class="icon-btn" title="Cambia modalità scura/chiara" aria-label="Cambia tema">
+              <svg class="theme-icon-moon w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79Z"/></svg>
+              <svg class="theme-icon-sun w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
+            </button>
+          </div>
         </div>
       </div>
 
@@ -104,6 +121,7 @@
 
     <!-- Main -->
     <main class="flex-1 min-w-0 md:overflow-y-auto p-4 md:p-8">
+      <div id="onboarding-banner" class="hidden mb-6"></div>
       <div id="content"></div>
     </main>
   </div>
@@ -121,6 +139,7 @@
   <!-- Notifiche -->
   <div id="toasts" class="fixed bottom-4 right-4 z-[80] flex flex-col items-end gap-2"></div>
 
-  <script src="/static/app.js?v=37"></script>
+  <script src="/static/app.js?v=38"></script>
+  <script src="/static/settings.js?v=5"></script>
 </body>
 </html>

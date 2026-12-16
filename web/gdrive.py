@@ -721,3 +721,580 @@ def start_sync(year_folder: str | None = None, folder_name: str | None = None) -
 
 def stop_sync() -> dict:
     return _MANAGER.stop()
+
+
+# ============================================================
+# Gestione Account Google Drive (OAuth rclone) & Ripristino
+# ============================================================
+
+_RE_AUTH_URL = re.compile(r"https?://127\.0\.0\.1:\d+/auth\S*")
+_RE_YEAR_DIR = re.compile(r"^Anno[\s_]+(\d+)$", re.IGNORECASE)
+
+
+def _remote_name_only() -> str:
+    remote = _remote_base()
+    if ":" in remote:
+        return remote.split(":", 1)[0].strip() or "gdrive"
+    return remote.strip() or "gdrive"
+
+
+def is_remote_configured() -> bool:
+    """Verifica che il remote esista in rclone.conf E abbia un token OAuth non vuoto."""
+    rclone = find_rclone()
+    if rclone is None:
+        return False
+    name = _remote_name_only()
+    try:
+        res = subprocess.run(
+            [str(rclone), "config", "dump"],
+            capture_output=True,
+            text=True,
+            timeout=10,
+            check=False,
+        )
+        if res.returncode != 0 or not res.stdout.strip():
+            return False
+        data = json.loads(res.stdout)
+        if not isinstance(data, dict):
+            return False
+        entry = data.get(name)
+        if not isinstance(entry, dict):
+            return False
+        if entry.get("type") == "drive":
+            token = (entry.get("token") or "").strip()
+            return bool(token)
+        return True
+    except Exception:
+        return False
+
+
+def inspect_remote_backup() -> dict:
+    """Scansiona gdrive:MyBeep per verificare se esiste già un backup di corsi."""
+    rclone = find_rclone()
+    remote = _remote_base()
+    if rclone is None:
+        return {
+            "configured": False,
+            "has_backup": False,
+            "course_count": 0,
+            "degrees": [],
+            "courses": [],
+            "remote": remote,
+            "error": "rclone non installato",
+        }
+    if not is_remote_configured():
+        return {
+            "configured": False,
+            "has_backup": False,
+            "course_count": 0,
+            "degrees": [],
+            "courses": [],
+            "remote": remote,
+        }
+
+    def _lsf_dirs(target: str) -> list[str]:
+        res = subprocess.run(
+            [str(rclone), "lsf", "--dirs-only", target],
+            capture_output=True,
+            text=True,
+            timeout=25,
+            check=False,
+        )
+        if res.returncode != 0:
+            return []
+        return [line.strip().rstrip("/") for line in res.stdout.splitlines() if line.strip()]
+
+    degrees_found: list[str] = []
+    courses_found: list[dict] = []
+    try:
+        top_dirs = _lsf_dirs(remote)
+        for degree in top_dirs:
+            year_dirs = _lsf_dirs(f"{remote}/{degree}")
+            degree_has_courses = False
+            for ydir in year_dirs:
+                m = _RE_YEAR_DIR.match(ydir)
+                if not m:
+                    continue
+                local_year = f"Anno_{int(m.group(1))}"
+                course_dirs = _lsf_dirs(f"{remote}/{degree}/{ydir}")
+                for cdir in course_dirs:
+                    degree_has_courses = True
+                    courses_found.append({
+                        "degree": degree,
+                        "year_dir": ydir,
+                        "local_year": local_year,
+                        "course": cdir,
+                    })
+            if degree_has_courses:
+                degrees_found.append(degree)
+    except Exception as exc:
+        return {
+            "configured": True,
+            "has_backup": False,
+            "course_count": 0,
+            "degrees": [],
+            "courses": [],
+            "remote": remote,
+            "error": str(exc),
+        }
+
+    return {
+        "configured": True,
+        "has_backup": len(courses_found) > 0,
+        "course_count": len(courses_found),
+        "degrees": degrees_found,
+        "courses": courses_found,
+        "remote": remote,
+    }
+
+
+class _OAuthManager:
+    """Avvia `rclone authorize drive` in background per login Google senza toccare rclone.conf finché il token non è valido."""
+
+    def __init__(self) -> None:
+        self._guard = threading.Lock()
+        self._proc: subprocess.Popen | None = None
+        self._url_ready = threading.Event()
+        self._state: dict = {
+            "status": "idle",
+            "auth_url": None,
+            "message": "",
+            "backup": None,
+        }
+
+    def status(self) -> dict:
+        with self._guard:
+            return dict(self._state)
+
+    def cancel(self) -> dict:
+        with self._guard:
+            proc = self._proc
+            if proc is not None and proc.poll() is None:
+                try:
+                    proc.terminate()
+                except OSError:
+                    pass
+            self._proc = None
+            self._url_ready.set()
+            self._state = {
+                "status": "idle",
+                "auth_url": None,
+                "message": "Accesso Google annullato.",
+                "backup": None,
+            }
+            return dict(self._state)
+
+    def start(self, client_id: str = "", client_secret: str = "") -> dict:
+        rclone = find_rclone()
+        if rclone is None:
+            raise GdriveError(
+                "rclone non trovato sul sistema. Installa rclone (es. sudo pacman -S rclone) e riprova.",
+                status_code=503,
+            )
+        cid = (client_id or "").strip()
+        csec = (client_secret or "").strip()
+        if (cid and not csec) or (csec and not cid):
+            raise GdriveError("Inserisci sia Client ID che Client Secret (oppure lasciali entrambi vuoti).", status_code=400)
+        with self._guard:
+            if self._proc is not None and self._proc.poll() is None:
+                return dict(self._state)
+            self._url_ready.clear()
+            self._state = {
+                "status": "pending",
+                "auth_url": None,
+                "message": "Avvio accesso Google Drive…",
+                "backup": None,
+            }
+            t = threading.Thread(target=self._run, args=(rclone, cid, csec), daemon=True)
+            t.start()
+
+        # Attende brevemente (max 2s) che rclone stampi il link 127.0.0.1:53682/auth?...
+        self._url_ready.wait(timeout=2.0)
+        return self.status()
+
+    @staticmethod
+    def _extract_token_json(lines: list[str]) -> str | None:
+        """Estrae il JSON del token stampato da `rclone authorize` tra ---> e <---End paste."""
+        capture = False
+        buf: list[str] = []
+        for line in lines:
+            if "Paste the following into your remote machine" in line:
+                capture = True
+                continue
+            if capture:
+                if "<---End paste" in line:
+                    break
+                buf.append(line.strip())
+        candidate = "".join(buf).strip()
+        if candidate:
+            try:
+                parsed = json.loads(candidate)
+                if isinstance(parsed, dict) and parsed.get("access_token"):
+                    return json.dumps(parsed, separators=(",", ":"))
+            except json.JSONDecodeError:
+                pass
+        # Fallback: cerca una riga che sia un JSON contenente access_token
+        for line in lines:
+            s = line.strip()
+            if s.startswith("{") and "access_token" in s:
+                try:
+                    parsed = json.loads(s)
+                    if isinstance(parsed, dict) and parsed.get("access_token"):
+                        return json.dumps(parsed, separators=(",", ":"))
+                except json.JSONDecodeError:
+                    continue
+        return None
+
+    def _run(self, rclone: Path, client_id: str = "", client_secret: str = "") -> None:
+        name = _remote_name_only()
+        cmd = [str(rclone), "authorize", "drive"]
+        if client_id and client_secret:
+            cmd.extend([client_id, client_secret])
+        cmd.append("--auth-no-open-browser")
+        lines: list[str] = []
+        try:
+            proc = subprocess.Popen(
+                cmd,
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT,
+                text=True,
+                errors="replace",
+            )
+            with self._guard:
+                self._proc = proc
+
+            assert proc.stdout is not None
+            for raw in proc.stdout:
+                line = raw.strip()
+                if not line:
+                    continue
+                lines.append(line)
+                m = _RE_AUTH_URL.search(line)
+                if m:
+                    with self._guard:
+                        self._state["auth_url"] = m.group(0)
+                        self._state["message"] = "Apri il link qui sotto e completa il login con il tuo account Google."
+                    self._url_ready.set()
+
+            rc = proc.wait()
+            self._url_ready.set()
+            with self._guard:
+                was_cancelled = self._proc is None
+                self._proc = None
+            if was_cancelled:
+                return
+
+            token_json = self._extract_token_json(lines) if rc == 0 else None
+            if rc == 0 and token_json:
+                create_cmd = [
+                    str(rclone),
+                    "config",
+                    "create",
+                    name,
+                    "drive",
+                    "scope=drive",
+                ]
+                if client_id and client_secret:
+                    create_cmd.extend([f"client_id={client_id}", f"client_secret={client_secret}"])
+                create_cmd.extend([f"token={token_json}", "--non-interactive"])
+                save_res = subprocess.run(
+                    create_cmd,
+                    capture_output=True,
+                    text=True,
+                    timeout=15,
+                    check=False,
+                )
+                if save_res.returncode != 0 or not is_remote_configured():
+                    err = (save_res.stderr or save_res.stdout or "").strip() or f"exit {save_res.returncode}"
+                    with self._guard:
+                        self._state = {
+                            "status": "error",
+                            "auth_url": None,
+                            "message": f"Login riuscito ma salvataggio rclone fallito: {err}",
+                            "backup": None,
+                        }
+                    return
+
+                with self._guard:
+                    self._state["status"] = "checking"
+                    self._state["auth_url"] = None
+                    self._state["message"] = "Account Google collegato! Controllo eventuali backup su Drive…"
+                backup = inspect_remote_backup()
+                msg = (
+                    f"Account Google collegato! Trovati {backup['course_count']} corsi su Drive pronti da ripristinare."
+                    if backup.get("has_backup")
+                    else "Account Google collegato! Nessun backup trovato su Drive: sei pronto a partire da zero."
+                )
+                with self._guard:
+                    self._state = {
+                        "status": "done",
+                        "auth_url": None,
+                        "message": msg,
+                        "backup": backup,
+                    }
+            else:
+                tail = lines[-1] if lines else f"exit code {rc}"
+                with self._guard:
+                    self._state = {
+                        "status": "error",
+                        "auth_url": None,
+                        "message": f"Accesso Google non completato ({tail}).",
+                        "backup": None,
+                    }
+        except Exception as exc:
+            self._url_ready.set()
+            with self._guard:
+                self._proc = None
+                self._state = {
+                    "status": "error",
+                    "auth_url": None,
+                    "message": f"Errore durante l'avvio di rclone: {exc}",
+                    "backup": None,
+                }
+
+
+class _RestoreManager:
+    """Scarica i corsi da gdrive:MyBeep rimappando <laurea>/Anno <n>/<corso> -> data/Anno_<n>/<corso>."""
+
+    def __init__(self) -> None:
+        self._guard = threading.Lock()
+        self._running = False
+        self._stop_requested = False
+        self._proc: subprocess.Popen | None = None
+        self._state: dict = {
+            "status": "idle",
+            "message": "",
+            "done": 0,
+            "total": 0,
+            "current": None,
+            "degrees_added": [],
+        }
+
+    def status(self) -> dict:
+        with self._guard:
+            return dict(self._state)
+
+    def stop(self) -> dict:
+        with self._guard:
+            self._stop_requested = True
+            proc = self._proc
+            if proc is not None and proc.poll() is None:
+                try:
+                    proc.terminate()
+                except OSError:
+                    pass
+            return dict(self._state)
+
+    def start(self) -> dict:
+        rclone = find_rclone()
+        if rclone is None or not is_remote_configured():
+            raise GdriveError("Collega prima un account Google Drive.", status_code=400)
+        with self._guard:
+            if self._running:
+                return dict(self._state)
+            self._running = True
+            self._stop_requested = False
+            self._state = {
+                "status": "running",
+                "message": "Scansione backup Google Drive…",
+                "done": 0,
+                "total": 0,
+                "current": None,
+                "degrees_added": [],
+            }
+        t = threading.Thread(target=self._run, args=(rclone,), daemon=True)
+        t.start()
+        return self.status()
+
+    def _run(self, rclone: Path) -> None:
+        try:
+            backup = inspect_remote_backup()
+            courses = backup.get("courses") or []
+            remote = _remote_base()
+            if not courses:
+                with self._guard:
+                    self._state = {
+                        "status": "done",
+                        "message": "Nessun corso trovato su Google Drive.",
+                        "done": 0,
+                        "total": 0,
+                        "current": None,
+                        "degrees_added": [],
+                    }
+                return
+
+            with self._guard:
+                self._state["total"] = len(courses)
+                self._state["message"] = f"Ripristino di {len(courses)} corsi da Google Drive…"
+
+            opts = get_rclone_options()
+            errors: list[str] = []
+            done = 0
+            for idx, item in enumerate(courses, start=1):
+                with self._guard:
+                    if self._stop_requested:
+                        break
+                    self._state["current"] = f"{item['degree']} / {item['course'].replace('_', ' ')}"
+                    self._state["done"] = done
+
+                src = f"{remote}/{item['degree']}/{item['year_dir']}/{item['course']}"
+                dst = DATA_DIR / item["local_year"] / item["course"]
+                dst.mkdir(parents=True, exist_ok=True)
+
+                cmd = [
+                    str(rclone),
+                    "copy",
+                    src,
+                    str(dst),
+                    "--create-empty-src-dirs",
+                    "--fast-list",
+                    "--transfers", str(opts.get("transfers", 4)),
+                    "--checkers", str(opts.get("checkers", 8)),
+                    "--retries", str(opts.get("retries", 5)),
+                    "--low-level-retries", str(opts.get("low_level_retries", 20)),
+                ]
+                proc = subprocess.Popen(
+                    cmd,
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.PIPE,
+                    text=True,
+                    errors="replace",
+                )
+                with self._guard:
+                    self._proc = proc
+                    should_stop = self._stop_requested
+                if should_stop and proc.poll() is None:
+                    proc.terminate()
+                _, err_out = proc.communicate()
+                with self._guard:
+                    self._proc = None
+                    stopped = self._stop_requested
+                if stopped:
+                    break
+                if proc.returncode != 0:
+                    errors.append(f"{item['course']} ({(err_out or '').strip()[:80]})")
+                done = idx
+
+            # Assicura che tutti i percorsi di studi ripristinati siano presenti in data/degrees.json
+            degrees_added: list[str] = []
+            try:
+                from config import DEGREES_FILE
+                existing: list[dict] = []
+                if DEGREES_FILE.is_file():
+                    raw = json.loads(DEGREES_FILE.read_text(encoding="utf-8"))
+                    if isinstance(raw, list):
+                        existing = [d for d in raw if isinstance(d, dict) and d.get("name")]
+                existing_names = {d["name"].strip().lower() for d in existing}
+                for deg in backup.get("degrees") or []:
+                    if deg.strip().lower() not in existing_names:
+                        slug = re.sub(r"[^a-z0-9]+", "-", deg.lower()).strip("-") or "degree"
+                        existing.append({"id": slug, "name": deg.strip()})
+                        existing_names.add(deg.strip().lower())
+                        degrees_added.append(deg.strip())
+                if degrees_added:
+                    DEGREES_FILE.parent.mkdir(parents=True, exist_ok=True)
+                    DEGREES_FILE.write_text(json.dumps(existing, ensure_ascii=False, indent=2), encoding="utf-8")
+            except Exception:
+                pass
+
+            with self._guard:
+                stopped = self._stop_requested
+                if stopped:
+                    self._state = {
+                        "status": "idle",
+                        "message": f"Ripristino interrotto ({done}/{len(courses)} corsi copiati).",
+                        "done": done,
+                        "total": len(courses),
+                        "current": None,
+                        "degrees_added": degrees_added,
+                    }
+                elif errors:
+                    self._state = {
+                        "status": "error",
+                        "message": f"Ripristinati {done}/{len(courses)} corsi con {len(errors)} errori.",
+                        "done": done,
+                        "total": len(courses),
+                        "current": None,
+                        "degrees_added": degrees_added,
+                    }
+                else:
+                    self._state = {
+                        "status": "done",
+                        "message": f"Ripristinati tutti i {done} corsi da Google Drive (inclusi voti, note e libri)!",
+                        "done": done,
+                        "total": len(courses),
+                        "current": None,
+                        "degrees_added": degrees_added,
+                    }
+        except Exception as exc:
+            with self._guard:
+                self._state = {
+                    "status": "error",
+                    "message": f"Errore durante il ripristino da Drive: {exc}",
+                    "done": 0,
+                    "total": 0,
+                    "current": None,
+                    "degrees_added": [],
+                }
+        finally:
+            with self._guard:
+                self._proc = None
+                self._running = False
+                self._stop_requested = False
+
+
+_OAUTH_MANAGER = _OAuthManager()
+_RESTORE_MANAGER = _RestoreManager()
+
+
+def get_account_status() -> dict:
+    rclone = find_rclone()
+    return {
+        "rclone_installed": rclone is not None,
+        "configured": is_remote_configured(),
+        "remote": _remote_base(),
+        "remote_name": _remote_name_only(),
+        "auth": _OAUTH_MANAGER.status(),
+        "restore": _RESTORE_MANAGER.status(),
+    }
+
+
+def start_google_login(client_id: str = "", client_secret: str = "") -> dict:
+    return _OAUTH_MANAGER.start(client_id=client_id, client_secret=client_secret)
+
+
+def get_google_login_status() -> dict:
+    return _OAUTH_MANAGER.status()
+
+
+def cancel_google_login() -> dict:
+    return _OAUTH_MANAGER.cancel()
+
+
+def disconnect_google_account() -> dict:
+    rclone = find_rclone()
+    if rclone is None:
+        raise GdriveError("rclone non installato.", status_code=503)
+    name = _remote_name_only()
+    subprocess.run(
+        [str(rclone), "config", "delete", name],
+        capture_output=True,
+        text=True,
+        timeout=10,
+        check=False,
+    )
+    _OAUTH_MANAGER.cancel()
+    return {"disconnected": True, "configured": is_remote_configured(), "remote_name": name}
+
+
+def start_restore_from_drive() -> dict:
+    return _RESTORE_MANAGER.start()
+
+
+def get_restore_status() -> dict:
+    return _RESTORE_MANAGER.status()
+
+
+def stop_restore_from_drive() -> dict:
+    return _RESTORE_MANAGER.stop()

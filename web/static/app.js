@@ -788,6 +788,14 @@ function renderGrid() {
     html += `</div>`;
   }
   content.innerHTML = html;
+  if (!state.query) {
+    content.querySelectorAll(".course-card").forEach((card, idx) => {
+      if (idx < 12) {
+        card.style.setProperty("--card-i", String(idx));
+        card.classList.add("card-stagger");
+      }
+    });
+  }
   content.querySelectorAll(".exam-filter-btn").forEach((btn) => {
     btn.onclick = () => {
       state.examFilter = btn.dataset.examFilter;
@@ -5403,10 +5411,26 @@ function startAutoRefresh() {
   });
 }
 
+let _lastRenderedViewKey = null;
+
 function render() {
+  const viewKey = state.selected ? `detail:${state.selected}` : `grid:${state.degree || ""}:${state.year ?? ""}:${state.examFilter}`;
+  const changed = viewKey !== _lastRenderedViewKey;
+  _lastRenderedViewKey = viewKey;
   if (state.selected) renderDetail();
   else renderGrid();
+  if (changed) {
+    const content = $("#content");
+    if (content) {
+      content.classList.remove("view-enter");
+      void content.offsetWidth;
+      content.classList.add("view-enter");
+    }
+  }
   saveDeviceViewState();
+  if (typeof window.updateOnboardingBanner === "function") {
+    window.updateOnboardingBanner(state.courses.length);
+  }
 }
 
 async function loadDegrees() {
@@ -5511,6 +5535,9 @@ async function deleteDegree() {
 async function init() {
   initTheme();
   enhanceSelect($("#degree-select"));
+  // Lancia tutte le fetch iniziali in parallelo per avvio istantaneo
+  const revPromise = api("/api/revision").catch(() => ({ revision: null }));
+  const coursesPromise = api("/api/courses");
   await loadDegrees();
   $("#search-input").addEventListener("input", (ev) => {
     state.query = ev.target.value.trim();
@@ -5556,12 +5583,11 @@ async function init() {
   }
 
   try {
-    try {
-      dataRevision = (await api("/api/revision")).revision || null;
-    } catch (err) {
-      dataRevision = null;
-    }
-    await loadCourses(false);
+    const [revRes, coursesRes] = await Promise.all([revPromise, coursesPromise]);
+    dataRevision = revRes?.revision || null;
+    state.courses = Array.isArray(coursesRes) ? coursesRes : [];
+    renderSidebar();
+    render();
   } catch (err) {
     $("#content").innerHTML = `<div class="text-center py-24 text-red-500">Errore di caricamento: ${esc(err.message)}</div>`;
   }
