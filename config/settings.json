@@ -1,0 +1,32 @@
+{
+  "default_degree": "Ingegneria Fisica",
+  "browser": "firefox",
+  "categories": [
+    "Slide_e_Appunti_Lezioni",
+    "Esercitazioni",
+    "Materiali_Extra_e_Dispense"
+  ],
+  "server": {
+    "host": "0.0.0.0",
+    "port": 8000
+  },
+  "webeepsync": {
+    "bridge_config": "~/.config/WeBeep Sync/bridge.json",
+    "default_port": 47821,
+    "timeout_seconds": 8
+  },
+  "gdrive": {
+    "remote": "gdrive:MyBeep",
+    "lock_filename": "rclone-mybeep-sync.lock",
+    "rclone_options": {
+      "transfers": 4,
+      "checkers": 8,
+      "tpslimit": 8,
+      "tpslimit_burst": 10,
+      "drive_chunk_size": "64M",
+      "retries": 5,
+      "low_level_retries": 20,
+      "stats_interval": "10s"
+    }
+  }
+}

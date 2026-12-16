@@ -1,0 +1,27 @@
+# Ambiente virtuale e configurazione locale
+.venv/
+.env
+.env.local
+
+# Sessione WeBeep/PoliMi (contiene cookie: mai versionare)
+session/
+
+# Cache Python e file di sistema
+__pycache__/
+*.py[cod]
+*.log
+.DS_Store
+
+# Stato, log e materiali scaricati in data/
+data/sync_status.json
+data/sync_log.txt
+data/gdrive_sync_status.json
+data/gdrive_sync_log.txt
+data/webeepsync_state.json
+data/Anno_*/
+
+# Cartella di lavoro di WeBeep Sync (materiali grezzi, non versionare)
+webeep_downloads/
+
+# Esportazioni zip / archivi locali (multi-GB)
+exports/

@@ -1,0 +1,317 @@
+/* MyBeep — stili di rifinitura */
+body {
+  font-family: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-feature-settings: "cv11", "ss01";
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+h1, h2, h3 {
+  letter-spacing: -0.02em;
+}
+
+/* Chevron delle sezioni/sottocartelle */
+.chev { transition: transform .18s ease; display: inline-flex; }
+details[open] > summary .chev,
+[data-collapsible][data-open="true"] > .group-header .chev { transform: rotate(90deg); }
+[data-collapsible]:not([data-open="true"]) > .group-body { display: none; }
+details > summary { list-style: none; }
+details > summary::-webkit-details-marker { display: none; }
+
+/* Pulsanti icona */
+.icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: .55rem;
+  color: #64748b;
+  transition: background .15s ease, color .15s ease, transform .15s ease;
+}
+.icon-btn:hover {
+  background: #eef2ff;
+  color: #4f46e5;
+}
+.icon-btn:active { transform: scale(.94); }
+.icon-btn.text-rose-400:hover, .icon-btn.text-rose-500:hover { background: #fff1f2; color: #e11d48; }
+
+/* Input file nativo diretto sopra i pulsanti di upload (zero JS/showPicker/summary, compatibile Firefox Android/iOS/Desktop) */
+.file-picker-trigger {
+  position: relative;
+  overflow: hidden;
+  cursor: pointer;
+}
+.file-picker-trigger:focus-within {
+  outline: 2px solid #6366f1;
+  outline-offset: 2px;
+}
+.file-picker-trigger > :not(.file-picker-input) {
+  pointer-events: none;
+}
+.file-picker-input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  cursor: pointer;
+  font-size: 100px;
+  z-index: 2;
+}
+.file-picker-input::-webkit-file-upload-button,
+.file-picker-input::file-selector-button {
+  width: 100%;
+  height: 100%;
+  cursor: pointer;
+}
+
+/* Azioni file: più visibili al passaggio del mouse */
+.file-row .file-actions { opacity: .55; transition: opacity .15s ease; }
+.file-row:hover .file-actions { opacity: 1; }
+
+/* Drag & Drop */
+.is-dragging {
+  opacity: .45;
+  transform: scale(.99);
+}
+.drop-target-active {
+  outline: 2px dashed #6366f1 !important;
+  outline-offset: -2px;
+  background-color: rgba(99, 102, 241, .08) !important;
+  transition: background-color .12s ease, outline-color .12s ease;
+}
+.drop-target-active[data-books-category="practice"] {
+  outline-color: #10b981 !important;
+  background-color: rgba(16, 185, 129, .08) !important;
+}
+#dnd-hint {
+  position: fixed;
+  left: 50%;
+  bottom: 1.25rem;
+  transform: translateX(-50%);
+  z-index: 65;
+  pointer-events: none;
+  animation: toast-in .14s ease-out;
+}
+
+/* Comparsa del modal */
+#modal-overlay:not(.hidden) #modal-box,
+#dialog-overlay:not(.hidden) #dialog-box { animation: modal-pop .16s ease-out; }
+@keyframes modal-pop {
+  from { opacity: 0; transform: translateY(10px) scale(.98); }
+  to   { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+/* Toast */
+.toast { animation: toast-in .2s ease-out; }
+.toast.hide { opacity: 0; transform: translateY(6px); transition: opacity .25s ease, transform .25s ease; }
+@keyframes toast-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+.year-chip.active { background: #e0e7ff; color: #3730a3; }
+.course-card:hover { border-color: #a5b4fc; }
+
+/* Selettori personalizzati */
+.custom-select-native {
+  position: absolute !important;
+  width: 1px !important;
+  height: 1px !important;
+  padding: 0 !important;
+  margin: -1px !important;
+  overflow: hidden !important;
+  clip: rect(0 0 0 0) !important;
+  white-space: nowrap !important;
+  border: 0 !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+.custom-select-chev { transition: transform .18s ease; }
+.custom-select-btn[aria-expanded="true"] .custom-select-chev { transform: rotate(180deg); }
+.custom-select-panel {
+  position: fixed;
+  z-index: 75;
+  animation: select-pop .12s ease-out;
+}
+@keyframes select-pop {
+  from { opacity: 0; transform: translateY(-4px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+/* Barra di avanzamento sync Google Drive */
+.gdrive-bar { transition: width .6s ease, background-color .3s ease; }
+.gdrive-bar.striped {
+  background-image: linear-gradient(45deg, rgba(255,255,255,.25) 25%, transparent 25%, transparent 50%, rgba(255,255,255,.25) 50%, rgba(255,255,255,.25) 75%, transparent 75%, transparent);
+  background-size: 1rem 1rem;
+  animation: gdrive-stripes 1s linear infinite;
+}
+.gdrive-bar.indeterminate {
+  width: 35% !important;
+  animation: gdrive-indeterminate 1.4s ease-in-out infinite;
+}
+@keyframes gdrive-stripes {
+  from { background-position: 1rem 0; }
+  to   { background-position: 0 0; }
+}
+@keyframes gdrive-indeterminate {
+  from { transform: translateX(-100%); }
+  to   { transform: translateX(290%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .gdrive-bar, .gdrive-bar.striped, .gdrive-bar.indeterminate { animation: none; transition: none; }
+}
+
+/* ============================================================
+   Modalità scura
+   ============================================================ */
+
+html.dark { color-scheme: dark; }
+html.dark body { background-color: #0b1220; color: #e7edf7; }
+html.dark body.bg-slate-100 { background-color: #0b1220; }
+
+/* Superfici */
+html.dark .bg-white { background-color: #111a2e; }
+html.dark .bg-white\/60 { background-color: rgba(17, 26, 46, .6); }
+html.dark .bg-white\/70 { background-color: rgba(17, 26, 46, .7); }
+html.dark .bg-white\/80 { background-color: rgba(17, 26, 46, .8); }
+html.dark .bg-slate-50 { background-color: #182337; }
+html.dark .bg-slate-50\/70 { background-color: rgba(24, 35, 55, .7); }
+html.dark .bg-slate-50\/80 { background-color: rgba(24, 35, 55, .85); }
+html.dark .bg-slate-100 { background-color: #162033; }
+html.dark .bg-slate-200 { background-color: #263349; }
+html.dark .bg-slate-900\/40 { background-color: rgba(2, 6, 23, .68); }
+
+/* Tinte indaco */
+html.dark .bg-indigo-50 { background-color: #1b2a4a; }
+html.dark .bg-indigo-50\/30 { background-color: rgba(99, 102, 241, .10); }
+html.dark .bg-indigo-50\/60 { background-color: rgba(99, 102, 241, .16); }
+html.dark .bg-indigo-50\/70 { background-color: rgba(99, 102, 241, .20); }
+html.dark .hover\:bg-indigo-50:hover { background-color: #22315a; }
+html.dark .hover\:bg-indigo-100:hover { background-color: #26345c; }
+html.dark .hover\:bg-emerald-50:hover { background-color: #122a22; }
+html.dark .hover\:bg-emerald-100:hover { background-color: #17362b; }
+html.dark .hover\:bg-indigo-50\/40:hover { background-color: rgba(99, 102, 241, .16); }
+html.dark .hover\:bg-slate-50:hover { background-color: #1d2a40; }
+html.dark .hover\:bg-slate-50\/80:hover { background-color: rgba(29, 42, 64, .8); }
+html.dark .hover\:bg-slate-100:hover { background-color: #223049; }
+html.dark .hover\:bg-rose-50:hover { background-color: #2a1620; }
+
+/* Altre tinte */
+html.dark .bg-amber-100 { background-color: #3a2b12; }
+html.dark .bg-amber-50 { background-color: #2e2412; }
+html.dark .bg-emerald-50 { background-color: #122a22; }
+html.dark .bg-emerald-50\/70 { background-color: rgba(18, 42, 34, .7); }
+html.dark .bg-emerald-100 { background-color: #17362b; }
+html.dark .bg-indigo-100 { background-color: #26345c; }
+html.dark .bg-fuchsia-50 { background-color: #2a1631; }
+html.dark .bg-orange-50 { background-color: #2e1c0f; }
+html.dark .bg-rose-50 { background-color: #2a1620; }
+html.dark .bg-sky-50 { background-color: #0d2436; }
+html.dark .bg-sky-100 { background-color: #102c3d; }
+html.dark .hover\:bg-sky-50:hover { background-color: #102c3d; }
+html.dark .hover\:bg-sky-100:hover { background-color: #15394f; }
+html.dark .text-sky-800 { color: #bae6fd; }
+html.dark .text-sky-600 { color: #38bdf8; }
+html.dark .bg-violet-50 { background-color: #241a3d; }
+
+/* Testi */
+html.dark .text-slate-800 { color: #e7edf7; }
+html.dark .text-slate-700 { color: #d5deea; }
+html.dark .text-slate-600 { color: #b9c5d6; }
+html.dark .text-slate-500 { color: #94a3b8; }
+html.dark .text-slate-400 { color: #7d8ba3; }
+html.dark .text-indigo-700 { color: #a5b4fc; }
+html.dark .text-indigo-600 { color: #8b9cf8; }
+html.dark .text-indigo-500 { color: #7c8cf5; }
+html.dark .text-indigo-400 { color: #818cf8; }
+html.dark .group:hover .group-hover\:text-indigo-700 { color: #a5b4fc; }
+html.dark .hover\:text-indigo-800:hover { color: #c7d2fe; }
+html.dark .text-rose-700 { color: #fda4af; }
+html.dark .text-rose-600 { color: #fb7185; }
+html.dark .text-rose-500 { color: #f43f5e; }
+html.dark .text-rose-400 { color: #fb7185; }
+html.dark .text-emerald-700 { color: #6ee7b7; }
+html.dark .text-emerald-800 { color: #a7f3d0; }
+html.dark .text-emerald-600 { color: #34d399; }
+html.dark .text-amber-700 { color: #fbbf24; }
+html.dark .text-amber-800 { color: #fcd34d; }
+html.dark .text-sky-700 { color: #7dd3fc; }
+html.dark .text-violet-700 { color: #c4b5fd; }
+html.dark .text-fuchsia-600 { color: #e879f9; }
+html.dark .text-orange-600 { color: #fb923c; }
+html.dark .text-red-500 { color: #f87171; }
+
+/* Bordi */
+html.dark .border-slate-100 { border-color: #1c2940; }
+html.dark .border-slate-200 { border-color: #26344b; }
+html.dark .border-slate-200\/80 { border-color: rgba(38, 52, 75, .8); }
+html.dark .border-slate-300 { border-color: #384a63; }
+html.dark .border-indigo-100 { border-color: #26345c; }
+html.dark .border-indigo-200 { border-color: #33437a; }
+html.dark .border-indigo-300 { border-color: #43549a; }
+html.dark .border-rose-200 { border-color: #4c1d2e; }
+html.dark .border-rose-300 { border-color: #7f2c43; }
+html.dark .border-emerald-200 { border-color: #1f4d3d; }
+html.dark .border-amber-200 { border-color: #5a4218; }
+html.dark .border-amber-300 { border-color: #6b4e1d; }
+html.dark .border-sky-200 { border-color: #1e4a63; }
+html.dark .border-sky-300 { border-color: #0284c7; }
+html.dark .hover\:border-sky-200:hover { border-color: #1e4a63; }
+html.dark .border-fuchsia-200 { border-color: #4a2153; }
+html.dark .border-orange-200 { border-color: #4a2c17; }
+html.dark .border-violet-200 { border-color: #3b2d61; }
+html.dark .hover\:border-indigo-200:hover { border-color: #43549a; }
+html.dark .hover\:border-indigo-300:hover { border-color: #5265b8; }
+html.dark .hover\:border-amber-400:hover { border-color: #8a6424; }
+html.dark .hover\:bg-amber-700:hover { background-color: #b45309; }
+
+/* Campi di input */
+html.dark input,
+html.dark select,
+html.dark textarea {
+  background-color: #0e1729;
+  color: #e7edf7;
+  border-color: #384a63;
+}
+html.dark input::placeholder { color: #64748b; }
+html.dark select option { background-color: #111a2e; color: #e7edf7; }
+html.dark .ring-rose-300 { --tw-ring-color: #9f1239; }
+
+/* Componenti */
+html.dark .icon-btn { color: #94a3b8; }
+html.dark .icon-btn:hover { background: #1e2a4a; color: #a5b4fc; }
+html.dark .icon-btn.text-rose-400:hover,
+html.dark .icon-btn.text-rose-500:hover { background: #2a1620; color: #fb7185; }
+html.dark .file-row .file-actions { opacity: .6; }
+html.dark .drop-target-active {
+  outline-color: #818cf8 !important;
+  background-color: rgba(99, 102, 241, .18) !important;
+}
+html.dark .drop-target-active[data-books-category="practice"] {
+  outline-color: #34d399 !important;
+  background-color: rgba(16, 185, 129, .18) !important;
+}
+html.dark .year-chip.active { background: #312e81; color: #c7d2fe; }
+html.dark .course-card:hover { border-color: #4f46e5; }
+html.dark ::selection { background: #4338ca; color: #fff; }
+
+/* Scrollbar */
+html.dark * { scrollbar-color: #334155 transparent; }
+html.dark ::-webkit-scrollbar { width: 10px; height: 10px; }
+html.dark ::-webkit-scrollbar-track { background: transparent; }
+html.dark ::-webkit-scrollbar-thumb {
+  background: #334155;
+  border-radius: 999px;
+  border: 2px solid #0b1220;
+}
+html.dark ::-webkit-scrollbar-thumb:hover { background: #475569; }
+
+/* Icona del toggle tema */
+.theme-icon-sun { display: none; }
+html.dark .theme-icon-moon { display: none; }
+html.dark .theme-icon-sun { display: inline; }

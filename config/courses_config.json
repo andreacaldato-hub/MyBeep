@@ -1,0 +1,352 @@
+{
+  "_disclaimer": "Corsi ufficiali dal Manifesto degli Studi 2026/2027 del Politecnico di Milano (onlineservices.polimi.it/manifesti), CdS Ingegneria Fisica (k_corso_la=526), parte PROPEDEUTICA (F1P) per il 3° anno; 1° e 2° anno dall'offerta comune. I preferred_professors sono stati aggiornati con i docenti effettivi dell'edizione 2025/2026 rilevati da WeBeep (indice 0 = preferenza più alta); i restanti nomi sono indicativi. Verifica e aggiorna liberamente con le valutazioni OPIS.",
+  "degree": "Ingegneria Fisica",
+  "university": "Politecnico di Milano",
+  "manifesto_source": "https://onlineservices.polimi.it/manifesti/manifesti/controller/ManifestoPublic.do (aa=2026, k_cf=225, k_corso_la=526, k_indir=F1P)",
+  "base_url": "https://webeep.polimi.it",
+  "current_academic_year": "2026/2027",
+  "search": {
+    "max_pages": 6
+  },
+  "download": {
+    "auto_enrol": true,
+    "auto_unenrol": true,
+    "max_file_size_mb": 500,
+    "extensions": [
+      ".pdf", ".zip", ".pptx", ".ppt", ".docx", ".doc", ".xlsx", ".xls",
+      ".csv", ".txt", ".tex", ".ipynb", ".md", ".7z", ".rar",
+      ".py", ".m", ".c", ".cpp", ".h", ".java", ".vhd", ".vhdl", ".sql",
+      ".png", ".jpg", ".jpeg"
+    ],
+    "max_files_per_course": 1000
+  },
+  "years": {
+    "1": {
+      "label": "1° Anno",
+      "courses": [
+        {
+          "name": "Analisi Matematica I",
+          "code": "062332",
+          "cfu": 10,
+          "period": "1° sem",
+          "type": "obbligatorio",
+          "search_terms": ["Analisi Matematica I"],
+          "exclude_terms": ["Analisi Matematica II", "Analisi Matematica III"],
+          "preferred_professors": ["Sacchetti Annalisa", "Gazzola Francesco", "Boella Marco"],
+          "notes": "Docente 2025/26 rilevato da WeBeep: Sacchetti Annalisa. Ranking da verificare con OPIS."
+        },
+        {
+          "name": "Informatica A",
+          "code": "062331",
+          "cfu": 10,
+          "period": "1° sem",
+          "type": "obbligatorio",
+          "search_terms": ["Informatica A", "Fondamenti di Informatica"],
+          "preferred_professors": ["Pilato Christian", "Bruschi Francesco", "Pradella Matteo"],
+          "notes": "Docente 2025/26 rilevato da WeBeep: Pilato Christian. Ranking da verificare con OPIS."
+        },
+        {
+          "name": "Algebra Lineare",
+          "code": "059063",
+          "cfu": 5,
+          "period": "1° sem",
+          "type": "obbligatorio",
+          "search_terms": ["Algebra Lineare", "Geometria e Algebra Lineare"],
+          "preferred_professors": ["Conti Monica", "Notari Roberto"],
+          "notes": "Docente 2025/26 rilevato da WeBeep: Conti Monica. Ranking da verificare con OPIS."
+        },
+        {
+          "name": "Fondamenti di Telecomunicazioni",
+          "code": "097501",
+          "cfu": 5,
+          "period": "1° sem",
+          "type": "obbligatorio",
+          "search_terms": ["Fondamenti di Telecomunicazioni", "Telecomunicazioni"],
+          "preferred_professors": ["Mezzavilla Marco", "Magarini Maurizio", "Spagnolini Umberto"],
+          "notes": "Docente 2025/26 rilevato da WeBeep: Mezzavilla Marco. Ranking da verificare con OPIS."
+        },
+        {
+          "name": "Chimica e Materiali",
+          "code": "097498",
+          "cfu": 10,
+          "period": "2° sem",
+          "type": "obbligatorio",
+          "search_terms": ["Chimica e Materiali", "Chimica"],
+          "preferred_professors": ["Mele Andrea", "Gronchi Paolo", "Masi Maurizio"],
+          "notes": "Docente 2025/26 rilevato da WeBeep: Mele Andrea. Ranking da verificare con OPIS."
+        },
+        {
+          "name": "Fisica Sperimentale I",
+          "code": "054215",
+          "cfu": 10,
+          "period": "2° sem",
+          "type": "obbligatorio",
+          "search_terms": ["Fisica Sperimentale I"],
+          "exclude_terms": ["Fisica Sperimentale II"],
+          "preferred_professors": ["Dallera Claudia", "Rebuzzi Daniela", "Longhi Stefano", "Tagliaferri Alberto"],
+          "notes": "Docente 2025/26 rilevato da WeBeep: Dallera Claudia. Ranking da verificare con OPIS."
+        },
+        {
+          "name": "Analisi Matematica II",
+          "code": "062330",
+          "cfu": 10,
+          "period": "2° sem",
+          "type": "obbligatorio",
+          "search_terms": ["Analisi Matematica II"],
+          "exclude_terms": ["Analisi Matematica III"],
+          "preferred_professors": ["Sabadini Irene Maria", "Gazzola Francesco", "Boella Marco"],
+          "notes": "Docente 2025/26 rilevato da WeBeep: Sabadini Irene Maria. Ranking da verificare con OPIS."
+        }
+      ]
+    },
+    "2": {
+      "label": "2° Anno",
+      "courses": [
+        {
+          "name": "Fisica Sperimentale II",
+          "code": "054217",
+          "cfu": 10,
+          "period": "1° sem",
+          "type": "obbligatorio",
+          "search_terms": ["Fisica Sperimentale II", "Fisica Sperimentale 2"],
+          "exclude_terms": ["Fisica Sperimentale I"],
+          "preferred_professors": ["Longhi Stefano", "Ciccacci Franco"],
+          "notes": "Ranking indicativo da verificare con OPIS."
+        },
+        {
+          "name": "Probabilità e Statistica",
+          "code": "064266",
+          "cfu": 5,
+          "period": "1° sem",
+          "type": "obbligatorio",
+          "search_terms": ["Probabilità e Statistica"],
+          "exclude_terms": ["per l'Informatica"],
+          "preferred_professors": ["Ladelli Lucia Maria", "Finotelli Paolo"],
+          "notes": "Docente 2025/26 rilevato da WeBeep: Ladelli Lucia Maria. Ranking da verificare con OPIS."
+        },
+        {
+          "name": "Analisi Matematica III",
+          "code": "062445",
+          "alt_codes": ["062444"],
+          "cfu": 10,
+          "period": "1° sem",
+          "type": "a scelta",
+          "search_terms": ["Analisi Matematica III"],
+          "exclude_terms": ["Analisi Matematica II"],
+          "preferred_professors": ["Giuliani Filippo", "Boella Marco"],
+          "notes": "Obbligatorio scegliere uno dei due insegnamenti: AM III A (062445, 10 CFU, classe L-8) oppure AM III B (062444, 5 CFU). Su WeBeep l'edizione è unica. Docente 2025/26 rilevato: Giuliani Filippo."
+        },
+        {
+          "name": "Meccanica Applicata",
+          "code": "096213",
+          "cfu": 5,
+          "period": "1° sem",
+          "type": "obbligatorio",
+          "search_terms": ["Meccanica Applicata"],
+          "preferred_professors": ["Collina Andrea", "Bocciolone Marco Francesco"],
+          "notes": "Docente 2025/26 rilevato da WeBeep: Collina Andrea. Ranking da verificare con OPIS."
+        },
+        {
+          "name": "Sistemi Energetici per Ingegneria Fisica",
+          "code": "050918",
+          "cfu": 5,
+          "period": "1° sem",
+          "type": "a scelta",
+          "enabled": false,
+          "search_terms": ["Sistemi Energetici per Ingegneria Fisica", "Sistemi Energetici"],
+          "preferred_professors": ["De Falco Marcello"],
+          "notes": "Scelta propedeutica per chi intende proseguire sul CdLM in Nuclear Engineering. Disabilitato dallo sync automatico: l'edizione 2025/26 non ammette iscrizione spontanea su WeBeep (serve iscrizione manuale del docente)."
+        },
+        {
+          "name": "Fondamenti di Automatica (Per Ingegneria Fisica)",
+          "code": "056244",
+          "cfu": 10,
+          "period": "2° sem",
+          "type": "obbligatorio",
+          "search_terms": ["Fondamenti di Automatica per Ingegneria Fisica", "Fondamenti di Automatica"],
+          "preferred_professors": ["Gragnani Alessandra", "Bascetta Luca", "Farina Marcello"],
+          "notes": "Docente 2025/26 rilevato da WeBeep: Gragnani Alessandra. Ranking da verificare con OPIS."
+        },
+        {
+          "name": "Circuiti e Misure Elettroniche",
+          "code": "054910",
+          "cfu": 10,
+          "period": "2° sem",
+          "type": "obbligatorio",
+          "search_terms": ["Circuiti e Misure Elettroniche", "Misure Elettroniche"],
+          "preferred_professors": ["Laurano Christian", "Tarabini Marco"],
+          "notes": "Docente 2025/26 rilevato da WeBeep: Laurano Christian. Ranking da verificare con OPIS."
+        },
+        {
+          "name": "Introduzione alla Fisica dei Quanti",
+          "code": "081076",
+          "cfu": 10,
+          "period": "2° sem",
+          "type": "obbligatorio",
+          "search_terms": ["Introduzione alla Fisica dei Quanti", "Fisica dei Quanti"],
+          "preferred_professors": ["Bottegoni Federico", "Ciccacci Franco", "Longhi Stefano"],
+          "notes": "Docente 2025/26 rilevato da WeBeep: Bottegoni Federico. Ranking da verificare con OPIS."
+        }
+      ]
+    },
+    "3": {
+      "label": "3° Anno",
+      "courses": [
+        {
+          "name": "Fondamenti di Elettronica (Per Ing. Fisica)",
+          "code": "081079",
+          "cfu": 10,
+          "period": "1° sem",
+          "type": "obbligatorio",
+          "search_terms": ["Fondamenti di Elettronica per Ing. Fisica", "Fondamenti di Elettronica"],
+          "preferred_professors": ["Carminati Marco", "Lacaita Andrea Leonardo", "Sampietro Marco"],
+          "notes": "Docente 2025/26 rilevato da WeBeep: Carminati Marco. Ranking da verificare con OPIS."
+        },
+        {
+          "name": "Scienza e Tecnologia dei Materiali",
+          "code": "062336",
+          "cfu": 10,
+          "period": "1° sem",
+          "type": "obbligatorio",
+          "search_terms": ["Scienza e Tecnologia dei Materiali"],
+          "preferred_professors": ["Castiglioni Chiara", "Casari Carlo Spartaco", "Di Fonzo Fabio"],
+          "notes": "Docente 2025/26 rilevato da WeBeep: Castiglioni Chiara. Ranking da verificare con OPIS."
+        },
+        {
+          "name": "Struttura della Materia",
+          "code": "064267",
+          "cfu": 10,
+          "period": "2° sem",
+          "type": "obbligatorio",
+          "search_terms": ["Struttura della Materia"],
+          "preferred_professors": ["Brambilla Alberto Luigi", "Ciccacci Franco", "Isella Giovanni"],
+          "notes": "Docente 2025/26 rilevato da WeBeep: Brambilla Alberto Luigi. Ranking da verificare con OPIS."
+        },
+        {
+          "name": "Ottica Fisica e Tecnologie Ottiche",
+          "code": "064920",
+          "cfu": 10,
+          "period": "1° sem",
+          "type": "a scelta",
+          "search_terms": ["Ottica Fisica e Tecnologie Ottiche"],
+          "preferred_professors": ["Cerullo Giulio", "Ramponi Roberta"],
+          "notes": "Obbligatorio scegliere un insegnamento tra 'Ottica Fisica e Tecnologie Ottiche' (10 CFU) e 'Ottica Fisica' (5 CFU). Docente 2025/26 rilevato: Cerullo Giulio Nicola Felice."
+        },
+        {
+          "name": "Ottica Fisica",
+          "code": "064869",
+          "cfu": 5,
+          "period": "1° sem",
+          "type": "a scelta",
+          "enabled": false,
+          "search_terms": ["Ottica Fisica"],
+          "exclude_terms": ["Tecnologie Ottiche"],
+          "preferred_professors": ["Cerullo Giulio", "Ramponi Roberta"],
+          "notes": "Alternativa da 5 CFU a 'Ottica Fisica e Tecnologie Ottiche'. Disabilitato dallo sync: su WeBeep è presente solo l'edizione dell'AA corrente."
+        },
+        {
+          "name": "Principi e Applicazioni dei Laser",
+          "code": "064921",
+          "cfu": 10,
+          "period": "2° sem",
+          "type": "a scelta",
+          "search_terms": ["Principi e Applicazioni dei Laser"],
+          "preferred_professors": ["Longhi Stefano", "Cerullo Giulio"],
+          "notes": "Obbligatorio scegliere tra 'Principi e Applicazioni dei Laser' (10 CFU) e 'Principi dei Laser' (5 CFU). Docente 2025/26 rilevato: Longhi Stefano."
+        },
+        {
+          "name": "Principi dei Laser",
+          "code": "064871",
+          "cfu": 5,
+          "period": "2° sem",
+          "type": "a scelta",
+          "enabled": false,
+          "search_terms": ["Principi dei Laser"],
+          "exclude_terms": ["Applicazioni dei Laser"],
+          "preferred_professors": ["Longhi Stefano", "Cerullo Giulio"],
+          "notes": "Alternativa da 5 CFU a 'Principi e Applicazioni dei Laser'. Disabilitato dallo sync: su WeBeep è presente solo l'edizione dell'AA corrente."
+        },
+        {
+          "name": "Interazione Luce-Materia",
+          "code": "097503",
+          "cfu": 5,
+          "period": "2° sem",
+          "type": "a scelta",
+          "search_terms": ["Interazione Luce-Materia"],
+          "preferred_professors": ["Torricelli Alessandro", "Ramponi Roberta", "Cerullo Giulio"],
+          "notes": "Insegnamento del gruppo Laser/Fotonica (5 CFU). Docente 2025/26 rilevato: Torricelli Alessandro."
+        },
+        {
+          "name": "Complementi di Meccanica Quantistica",
+          "code": "059068",
+          "cfu": 5,
+          "period": "2° sem",
+          "type": "a scelta",
+          "search_terms": ["Complementi di Meccanica Quantistica"],
+          "preferred_professors": ["Ciccacci Franco"],
+          "notes": "Insegnamento del gruppo Laser/Fotonica (5 CFU). Docente 2025/26 rilevato: Ciccacci Franco."
+        },
+        {
+          "name": "Computer-Assisted Optical System Design",
+          "code": "099289",
+          "cfu": 5,
+          "period": "2° sem",
+          "type": "a scelta",
+          "search_terms": ["Computer-Assisted Optical System Design", "Optical System Design"],
+          "preferred_professors": ["Contini Davide", "Ramponi Roberta"],
+          "notes": "Insegnamento del gruppo Laser/Fotonica (5 CFU). Docente 2025/26 rilevato: Contini Davide."
+        },
+        {
+          "name": "Meccanica dei Solidi",
+          "code": "089494",
+          "cfu": 5,
+          "period": "1° sem",
+          "type": "a scelta",
+          "search_terms": ["Meccanica dei Solidi"],
+          "preferred_professors": ["Ardito Raffaele", "Corigliano Alberto"],
+          "notes": "Scelta propedeutica per Nuclear Engineering. Docente 2025/26 rilevato: Ardito Raffaele."
+        },
+        {
+          "name": "Advanced Micro and Nanofabrication Technologies",
+          "code": "055559",
+          "cfu": 5,
+          "period": "1° sem",
+          "type": "a scelta",
+          "search_terms": ["Advanced Micro and Nanofabrication Technologies", "Nanofabrication"],
+          "preferred_professors": ["Petti Daniela", "Bertacco Riccardo", "Casari Carlo Spartaco"],
+          "notes": "Esame a scelta del percorso Propedeutico (5 CFU). Docente 2025/26 rilevato: Petti Daniela."
+        },
+        {
+          "name": "Electron and Scanning Probe Microscopy",
+          "code": "054861",
+          "cfu": 5,
+          "period": "1° sem",
+          "type": "a scelta",
+          "search_terms": ["Electron and Scanning Probe Microscopy", "Scanning Probe Microscopy"],
+          "preferred_professors": ["Tagliaferri Alberto", "Bertacco Riccardo", "Isella Giovanni"],
+          "notes": "Esame a scelta del percorso Propedeutico (5 CFU). Docente 2025/26 rilevato da WeBeep: Tagliaferri Alberto. Molti materiali (>500 file)."
+        },
+        {
+          "name": "Metodi Analitici e Numerici delle E.D.P.",
+          "code": "078047",
+          "cfu": 10,
+          "period": "2° sem",
+          "type": "a scelta",
+          "search_terms": ["Metodi Analitici e Numerici", "Equazioni a Derivate Parziali", "E.D.P."],
+          "preferred_professors": ["Antonietti Paola Francesca", "Miglio Edie"],
+          "notes": "Corso integrato (10 CFU). Ranking indicativo da verificare con OPIS."
+        },
+        {
+          "name": "Fisica del Nucleo + Laboratorio di Fisica del Nucleo [C.I.]",
+          "code": "094960",
+          "cfu": 10,
+          "period": "2° sem",
+          "type": "a scelta",
+          "search_terms": ["Fisica del Nucleo", "Laboratorio di Fisica del Nucleo"],
+          "preferred_professors": ["Passoni Matteo", "Paganoni Marco"],
+          "notes": "Corso integrato (10 CFU). Scelta propedeutica per Nuclear Engineering. Docente 2025/26 rilevato: Passoni Matteo."
+        }
+      ]
+    }
+  }
+}
