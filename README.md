@@ -1,9 +1,9 @@
 # MyBeep
 
-A local, clean mirror for **Politecnico di Milano** course materials (built for
-*Ingegneria Fisica*, but works with multiple degree programs). It pulls files
-from **WeBeep** (Moodle) or imports them via **WeBeep Sync**, serves a fast
-local web UI, and can mirror everything to **Google Drive** with `rclone`.
+A local, clean mirror for **Politecnico di Milano** course materials (supports
+multiple degree programs, e.g. *Ingegneria Informatica*). It pulls files from
+**WeBeep** (Moodle) or imports them via **WeBeep Sync**, serves a fast local web
+UI, and can mirror everything to **Google Drive** with `rclone`.
 
 ## Structure
 
@@ -57,9 +57,9 @@ python run.py --move-folder --year 1 --course Analisi_Matematica_I \
 
 ## Configuration
 
-- **`config/settings.json`** — server host/port, default degree, folder categories, WeBeep Sync bridge path, and `rclone` tuning options (`remote`, `transfers`, `checkers`, `tpslimit`, `drive_chunk_size`, etc.).
+- **`config/settings.json`** — server host/port, folder categories, WeBeep Sync bridge path, and `rclone` tuning options (`remote`, `transfers`, `checkers`, `tpslimit`, `drive_chunk_size`, etc.).
 - **`config/courses_config.json`** — courses synced by `run.py --sync` (code, CFU, semester, include/exclude search terms, `preferred_professors`, file size/extension limits). Set `"enabled": false` on any course to skip it.
-- **`data/degrees.json`** — degree programs shown in the UI (e.g. *Ingegneria Fisica*, *Ingegneria Informatica*).
+- **`data/degrees.json`** — degree programs shown in the UI (e.g. *Ingegneria Informatica*).
 
 ### Environment Variables
 
@@ -67,7 +67,6 @@ python run.py --move-folder --year 1 --course Analisi_Matematica_I \
 | --- | --- | --- |
 | `MYBEEP_HOST` | `127.0.0.1` | Web server bind address |
 | `MYBEEP_PORT` | `8000` | Web server port |
-| `MYBEEP_DEFAULT_DEGREE` | `Ingegneria Fisica` | Default degree program |
 | `MYBEEP_BRIDGE_CONFIG` | `~/.config/WeBeep Sync/bridge.json` | WeBeep Sync bridge config file |
 | `MYBEEP_REMOTE` | `gdrive:MyBeep` | `rclone` remote destination on Google Drive |
 | `RCLONE_BIN` | *(auto-detected)* | Explicit path to the `rclone` binary |
