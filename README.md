@@ -1,37 +1,38 @@
 # MyBeep
 
-Mirror locale organizzato dei materiali didattici del Politecnico di Milano
-(nato per **Ingegneria Fisica** e compatibile con più percorsi di studi),
-estratti dal portale **WeBeep** (Moodle) o importati da **WeBeep Sync**, con
-sincronizzazione opzionale verso **Google Drive** tramite `rclone`.
+A local, clean mirror for **Politecnico di Milano** course materials (built for
+*Ingegneria Fisica*, but works with multiple degree programs). It pulls files
+from **WeBeep** (Moodle) or imports them via **WeBeep Sync**, serves a fast
+local web UI, and can mirror everything to **Google Drive** with `rclone`.
 
-## Struttura
+## Structure
 
 ```
 MyBeep/
 ├── config/
-│   ├── settings.json            # impostazioni globali (server, categorie, WeBeep Sync, Google Drive)
-│   ├── courses_config.json      # catalogo corsi dal Manifesto degli Studi, ranking docenti, limiti download
-│   └── loader.py                # caricamento configurazioni + override da variabili d'ambiente
+│   ├── settings.json            # global settings (server, categories, WeBeep Sync, Google Drive)
+│   ├── courses_config.json      # course catalog, professor rankings & download rules
+│   └── loader.py                # config loader with env var overrides
 ├── scraper/
-│   ├── auth.py                  # login SSO PoliMi/WeBeep (Playwright) + sessione
-│   ├── webeep_scraper.py        # ricerca, filtro AA, selezione docente, download
-│   ├── syllabus_parser.py       # estrazione legacy dei libri dal syllabus
-│   └── book_finder.py           # rilevamento libri consigliati nei PDF + cache
+│   ├── auth.py                  # PoliMi/WeBeep SSO login via Playwright & saved session
+│   ├── webeep_scraper.py        # course search, academic year filter, professor picker & download
+│   ├── syllabus_parser.py       # legacy textbook extraction from syllabi
+│   └── book_finder.py           # detects recommended textbooks inside course PDFs + cache
 ├── web/
-│   ├── app.py                   # server FastAPI (UI + API + gestione corsi/file)
-│   ├── webeepsync.py            # integrazione bridge locale WeBeep Sync
-│   ├── gdrive.py                # sincronizzazione locale → Google Drive via rclone
-│   ├── templates/index.html     # frontend Tailwind + Vanilla JS
-│   └── static/                  # asset statici (app.js, custom.css)
+│   ├── app.py                   # FastAPI server (UI, API, course & file management)
+│   ├── webeepsync.py            # local WeBeep Sync bridge integration
+│   ├── gdrive.py                # local -> Google Drive sync via rclone
+│   ├── templates/index.html     # Tailwind + Vanilla JS frontend
+│   └── static/                  # static assets (app.js, custom.css)
 ├── scripts/
-│   ├── generate_demo.py         # genera il dataset demo in data/
-│   └── scan_books.py            # scansione libri da CLI (dry-run / --apply)
-├── data/                        # degrees.json + Anno_X/Nome_Corso/Categoria/* (generata)
-├── webeep_downloads/            # cartella di lavoro WeBeep Sync (gitignored)
-├── session/                     # storage_state Playwright (gitignored)
+│   ├── generate_demo.py         # generates a demo dataset under data/
+│   └── scan_books.py            # CLI textbook scanner (dry-run / --apply)
+├── data/                        # degrees.json + Anno_X/Course/Category/* (generated)
+├── webeep_downloads/            # WeBeep Sync staging folder (gitignored)
+├── exports/                     # local zip archives (gitignored)
+├── session/                     # Playwright cookies/storage_state (gitignored)
 ├── requirements.txt
-└── run.py                       # entrypoint unico
+└── run.py                       # single CLI entry point
 ```
 
 ## Setup
@@ -43,75 +44,50 @@ python3 -m venv .venv
 .venv/bin/playwright install chromium
 ```
 
-## Comandi
+## Usage
 
 ```bash
-python run.py --login       # login interattivo SSO (salva la sessione in session/state.json)
-python run.py --sync        # scarica i materiali dei corsi abilitati: 1 sola edizione per insegnamento
-python run.py --normalize   # pulizia locale di data/ (deduplica e riclassifica senza rete)
-python run.py --serve       # sito locale su http://127.0.0.1:8000
+python run.py --login       # interactive SSO login (saves session to session/state.json)
+python run.py --sync        # download enabled courses (picks 1 edition per course)
+python run.py --normalize   # offline cleanup of data/ (deduplicate & re-classify files)
+python run.py --serve       # start the local web UI at http://127.0.0.1:8000
 python run.py --move-folder --year 1 --course Analisi_Matematica_I \
   --from-section Slide_e_Appunti_Lezioni --from-subdir Modulo_1 --to-section Esercitazioni
 ```
 
-## Configurazione
+## Configuration
 
-* **`config/settings.json`**: centralizza host/porta del server, percorso di
-  studi predefinito, categorie, path del bridge WeBeep Sync e parametri `rclone`
-  per Google Drive (`remote`, `transfers`, `checkers`, `tpslimit`, `drive_chunk_size`, ecc.).
-* **`config/courses_config.json`**: definisce i corsi da sincronizzare con
-  `run.py --sync` (codice, CFU, periodo, termini di ricerca/esclusione,
-  `preferred_professors`, limiti ed estensioni di download). Imposta
-  `"enabled": false` su un singolo corso per saltarlo durante lo sync.
-* **`data/degrees.json`**: elenco dei percorsi di studi gestiti dalla UI (es.
-  *Ingegneria Fisica*, *Ingegneria Informatica*).
+- **`config/settings.json`** — server host/port, default degree, folder categories, WeBeep Sync bridge path, and `rclone` tuning options (`remote`, `transfers`, `checkers`, `tpslimit`, `drive_chunk_size`, etc.).
+- **`config/courses_config.json`** — courses synced by `run.py --sync` (code, CFU, semester, include/exclude search terms, `preferred_professors`, file size/extension limits). Set `"enabled": false` on any course to skip it.
+- **`data/degrees.json`** — degree programs shown in the UI (e.g. *Ingegneria Fisica*, *Ingegneria Informatica*).
 
-### Variabili d'ambiente (override opzionali)
+### Environment Variables
 
-| Variabile | Default | Descrizione |
+| Variable | Default | Purpose |
 | --- | --- | --- |
-| `MYBEEP_HOST` | `127.0.0.1` | Indirizzo di ascolto del server web |
-| `MYBEEP_PORT` | `8000` | Porta del server web |
-| `MYBEEP_DEFAULT_DEGREE` | `Ingegneria Fisica` | Percorso di studi predefinito |
-| `MYBEEP_BRIDGE_CONFIG` | `~/.config/WeBeep Sync/bridge.json` | File di configurazione del bridge WeBeep Sync |
-| `MYBEEP_REMOTE` | `gdrive:MyBeep` | Destinazione remota `rclone` su Google Drive |
-| `RCLONE_BIN` | *(ricerca automatica)* | Percorso esplicito del binario `rclone` |
-| `XDG_STATE_HOME` | `~/.local/state` | Directory usata per lock e log esterni di `rclone` |
+| `MYBEEP_HOST` | `127.0.0.1` | Web server bind address |
+| `MYBEEP_PORT` | `8000` | Web server port |
+| `MYBEEP_DEFAULT_DEGREE` | `Ingegneria Fisica` | Default degree program |
+| `MYBEEP_BRIDGE_CONFIG` | `~/.config/WeBeep Sync/bridge.json` | WeBeep Sync bridge config file |
+| `MYBEEP_REMOTE` | `gdrive:MyBeep` | `rclone` remote destination on Google Drive |
+| `RCLONE_BIN` | *(auto-detected)* | Explicit path to the `rclone` binary |
+| `XDG_STATE_HOME` | `~/.local/state` | Directory for external `rclone` lock & log files |
 
-## Regole di sincronizzazione e libri
+## How Sync & Textbook Detection Work
 
-La regola di selezione scarica **un solo corso per insegnamento**: esclude l'anno
-accademico corrente (`current_academic_year`), prende l'anno accademico
-immediatamente precedente e, tra gli scaglioni dello stesso anno, sceglie il
-docente con il ranking migliore in `preferred_professors` (gestendo anche cognomi
-composti come *De Falco* / *Di Fonzo*; a parità, vince il corso con più materiali).
-
-Se l'edizione scelta richiede iscrizione, MyBeep si **auto-iscrive** (self-enrolment
-Moodle) prima del download e si **disiscrive automaticamente** al termine
-(`download.auto_enrol` / `download.auto_unenrol` in `courses_config.json`).
-I corsi che richiedono una chiave di iscrizione vengono saltati senza creare
-cartelle vuote.
-
-Gli **zip vengono estratti automaticamente**: i file interni sono classificati in
-base al loro nome (es. `Lez01` → Slide, `Appello...` → Esercitazioni) e lo zip
-viene rimosso.
-
-I **libri consigliati** sono rilevati in modo conservativo dai PDF del corso
-(`scraper/book_finder.py`): vengono riconosciute le sezioni “Bibliografia”,
-“Testi consigliati”, “Libri di testo” e simili, con distinzione tra teoria ed
-esercizi. La scansione avviene anche dopo un import da WeBeep Sync e può essere
-lanciata a mano con:
+- **One edition per course**: skips the current academic year (`current_academic_year`), picks the previous academic year, and selects the highest-ranked professor from `preferred_professors` (handles compound surnames like *De Falco* / *Di Fonzo*; ties go to the edition with more files).
+- **Auto self-enrol**: if the chosen Moodle course requires enrolment, MyBeep enrols before downloading and unenrols once done (`download.auto_enrol` / `download.auto_unenrol`). Courses locked behind an enrolment key are skipped cleanly without leaving empty folders.
+- **Automatic zip extraction**: downloaded `.zip` archives are unpacked, classified by filename (e.g. `Lez01` → Slides, `Appello...` → Exercises), and deleted afterwards.
+- **Textbook detection**: `scraper/book_finder.py` conservatively scans course PDFs for *Bibliografia / Testi consigliati / Libri di testo* sections, separating theory books from exercise books. It runs automatically after WeBeep Sync imports, or manually via:
 
 ```bash
-.venv/bin/python scripts/scan_books.py            # prova, non scrive
-.venv/bin/python scripts/scan_books.py --apply    # aggiorna course_info.json
-.venv/bin/python scripts/scan_books.py --course Nome_Corso --force --verbose
+.venv/bin/python scripts/scan_books.py            # dry-run
+.venv/bin/python scripts/scan_books.py --apply    # update course_info.json
+.venv/bin/python scripts/scan_books.py --course Course_Name --force --verbose
 ```
 
-## Note
+## Notes
 
-* I ranking docenti in `courses_config.json` sono indicativi: aggiornali con le
-  valutazioni OPIS.
-* `session/` contiene i cookie di sessione: non versionarlo né condividerlo.
-* Il dataset demo in `data/` (rigenerabile con `scripts/generate_demo.py`) permette
-  di testare la UI prima del primo login.
+- Professor rankings in `courses_config.json` are just a starting point — update them with your own OPIS picks.
+- `session/` stores live login cookies — never commit or share it.
+- You can generate a fake dataset in `data/` with `scripts/generate_demo.py` to test the UI before logging in.
